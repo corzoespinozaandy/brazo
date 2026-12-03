@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brazo Robótico Almacenador</title>
+<style>
+  :root{--fondo:#0f1720;--panel:#18232f;--linea:#2c3c4d;--texto:#e6edf3;--suave:#93a4b5;--acento:#ffb020;--ok:#3ecf8e;--mal:#ff6b6b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--fondo);color:var(--texto);font:15px/1.5 system-ui,sans-serif}
+  header,main,footer{max-width:1100px;margin:auto;padding:16px}
+  h1{margin:8px 0 0;font-size:clamp(24px,4vw,36px)} h1 span{color:var(--acento)}
+  h2{font-size:18px;margin:0 0 10px} p{margin:6px 0}
+  .suave{color:var(--suave)}
+  .rejilla{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+  @media(max-width:800px){.rejilla{grid-template-columns:minmax(0,1fr)}}
+  .panel{background:var(--panel);border:1px solid var(--linea);border-radius:12px;padding:16px}
+  svg{width:100%;height:auto;display:block}
+  label{display:block;font-size:13px;color:var(--suave);margin-top:8px}
+  input,select{width:100%;padding:8px;border-radius:8px;border:1px solid var(--linea);background:var(--fondo);color:var(--texto);font:inherit}
+  input[type=range]{padding:0}
+  button{margin-top:10px;padding:9px 14px;border:0;border-radius:8px;background:var(--acento);color:#1b1200;font:600 14px system-ui,sans-serif;cursor:pointer}
+  button.sec{background:var(--linea);color:var(--texto)}
+  button:disabled{opacity:.45;cursor:wait}
+  .datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+  .dato{background:var(--fondo);border-radius:8px;padding:8px}
+  .dato b{display:block;font-size:20px} .dato small{color:var(--suave)}
+  #consola{height:230px;overflow:auto;background:#080d12;border-radius:8px;padding:10px;font:13px/1.6 ui-monospace,monospace}
+  #consola .mal{color:var(--mal)} #consola .ok{color:var(--ok)}
+  #diapo{min-height:250px} #diapo h3{color:var(--acento);margin:4px 0 8px;font-size:24px}
+  #diapo li{margin:4px 0;font-size:17px}
+  pre{background:#080d12;padding:12px;border-radius:8px;overflow-x:auto;font-size:13px}
+  .nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  #presentacion:fullscreen{overflow:auto;padding:6vh 8vw;border-radius:0}
+  footer{color:var(--suave);font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Brazo robótico <span>almacenador</span></h1>
+  <p class="suave">Simulación web de un sistema escrito en C: almacén de 3 columnas × 3 niveles y cajas de hasta 5 kg.</p>
+</header>
+
+<main>
+  <div class="rejilla">
+    <section class="panel">
+      <h2>Simulación</h2>
+      <svg id="escena" viewBox="0 0 620 480" role="img" aria-label="Brazo robótico y almacén">
+        <line x1="20" y1="441" x2="600" y2="441" stroke="#53677c" stroke-width="3"/>
+        <g id="estante"></g>
+        <g id="cajas"></g>
+        <rect x="232" y="441" width="76" height="9" fill="#ffb020"/>
+        <text x="270" y="470" fill="#93a4b5" font-size="13" text-anchor="middle">Entrada / salida</text>
+        <rect x="132" y="300" width="36" height="141" fill="#3b5066"/>
+        <rect x="105" y="420" width="90" height="21" rx="5" fill="#53677c"/>
+        <line id="l1" stroke="#ffb020" stroke-width="18" stroke-linecap="round"/>
+        <line id="l2" stroke="#e59500" stroke-width="13" stroke-linecap="round"/>
+        <circle cx="150" cy="300" r="14" fill="#e6edf3"/>
+        <circle id="art" r="11" fill="#e6edf3"/>
+        <g id="pinza">
+          <circle r="8" fill="#e6edf3"/>
+          <rect x="-38" y="6" width="76" height="8" rx="3" fill="#93a4b5"/>
+          <rect id="dedoI" y="12" width="6" height="30" fill="#93a4b5"/>
+          <rect id="dedoD" y="12" width="6" height="30" fill="#93a4b5"/>
+        </g>
+        <g id="cargada"></g>
+      </svg>
+      <div class="datos">
+        <div class="dato"><small>Base</small><b id="vBase"></b></div>
+        <div class="dato"><small>Hombro</small><b id="vHombro"></b></div>
+        <div class="dato"><small>Codo</small><b id="vCodo"></b></div>
+        <div class="dato"><small>Pinza</small><b id="vPinza"></b></div>
+        <div class="dato"><small>Movimientos</small><b id="vMov"></b></div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <h2>Registrar y almacenar</h2>
+      <div id="fAlmacenar">
+        <label for="codigo">Código</label><input id="codigo" type="number" min="1" step="1" required>
+        <label for="color">Color</label>
+        <select id="color"><option>rojo</option><option>azul</option><option>verde</option><option>amarillo</option><option>morado</option><option>blanco</option></select>
+        <label for="peso">Peso (kg)</label><input id="peso" type="number" step="0.01" required>
+        <button id="bAlmacenar" type="button">Almacenar caja</button>
+      </div>
+      <div id="fRetirar">
+        <label for="retiro">Código a retirar</label><input id="retiro" type="number" min="1" step="1" required>
+        <button id="bRetirar" type="button">Retirar caja</button>
+      </div>
+      <p id="aviso" role="status"></p>
+      <label for="velocidad">Velocidad de animación</label><input id="velocidad" type="range" min="0.5" max="3" step="0.5" value="1">
+      <button id="demo" type="button" class="sec">Demostración automática</button>
+      <button id="reiniciar" type="button" class="sec">Reiniciar</button>
+    </aside>
+  </div>
+
+  <div class="rejilla">
+    <section class="panel"><h2>Consola</h2><div id="consola" aria-live="polite"></div></section>
+    <section class="panel">
+      <h2>Reporte</h2>
+      <div class="datos">
+        <div class="dato"><small>Cajas</small><b id="rCajas"></b></div>
+        <div class="dato"><small>Libres</small><b id="rLibres"></b></div>
+        <div class="dato"><small>Peso total</small><b id="rPeso"></b></div>
+        <div class="dato"><small>Ocupación</small><b id="rOcup"></b></div>
+      </div>
+      <p id="rDiag"></p>
+    </section>
+  </div>
+
+  <section class="panel" id="presentacion">
+    <h2>Presentación del brazo</h2>
+    <div id="diapo"></div>
+    <div class="nav">
+      <button id="ant" class="sec">← Anterior</button>
+      <button id="sig">Siguiente →</button>
+      <button id="completa" class="sec">Pantalla completa</button>
+      <span id="num" class="suave"></span>
+    </div>
+  </section>
+</main>
+<footer>La posición dibujada del brazo es una representación 2D. Los ángulos mostrados salen de las fórmulas del programa en C.</footer>
+
+<script>
+const COLUMNAS = 3, NIVELES = 3, PESO_MAXIMO = 5;
+const TINTES = {rojo:"#e5484d",azul:"#3b82f6",verde:"#30a46c",amarillo:"#f5d90a",morado:"#8e4ec6",blanco:"#e6edf3"};
+const HOMBRO = {x:150,y:300}, L1 = 230, L2 = 220, ALTURA_SEGURA = 160, AGARRE = 40;
+const ENTRADA = {x:270,y:410};
+const posCaja = (col,niv) => ({x:390 + col*80, y:410 - niv*60});
+const $ = id => document.getElementById(id);
+
+let brazo, almacen, muneca, enPinza = null, enEntrada = null, ocupado = false;
+
+/* ---------- Estado (equivale a inicializarBrazo / inicializarAlmacen) ---------- */
+function inicializar(){
+  brazo = {base:90,hombro:90,codo:90,pinzaAbierta:true,movimientos:0};
+  almacen = Array.from({length:COLUMNAS},()=>[]);   // cada columna es una pila
+  muneca = {x:ENTRADA.x,y:ALTURA_SEGURA};
+  enPinza = enEntrada = null;
+  $("consola").textContent = "";
+  log("Brazo robótico inicializado en posición HOME.","ok");
+  dibujar();
+}
+
+function log(texto,clase=""){
+  const p = document.createElement("div");
+  p.textContent = "> " + texto; p.className = clase;
+  $("consola").appendChild(p);
+  $("aviso").textContent = texto;
+  $("aviso").style.color = clase==="mal" ? "var(--mal)" : clase==="ok" ? "var(--ok)" : "var(--suave)";
+  $("consola").scrollTop = $("consola").scrollHeight;
+}
+
+/* ---------- Dibujo ---------- */
+function nodo(tipo,atributos,padre){
+  const n = document.createElementNS("http://www.w3.org/2000/svg",tipo);
+  for (const k in atributos) n.setAttribute(k,atributos[k]);
+  padre.appendChild(n); return n;
+}
+function dibujarCaja(capa,c,x,y){
+  nodo("rect",{x:x-28,y:y-28,width:56,height:56,rx:6,fill:TINTES[c.color]},capa);
+  nodo("text",{x,y:y+5,"text-anchor":"middle","font-size":15,"font-weight":700,fill:"#0b0f14"},capa).textContent = c.codigo;
+}
+for (let i=0;i<COLUMNAS;i++){
+  for (let j=0;j<NIVELES;j++){
+    const p = posCaja(i,j);
+    nodo("rect",{x:p.x-31,y:p.y-30,width:62,height:60,fill:"none",stroke:"#2c3c4d","stroke-dasharray":"4 4"},$("estante"));
+  }
+  nodo("text",{x:posCaja(i,0).x,y:462,"text-anchor":"middle",fill:"#93a4b5","font-size":13},$("estante")).textContent = "C"+(i+1);
+}
+for (let j=0;j<NIVELES;j++)
+  nodo("text",{x:600,y:posCaja(0,j).y+5,"text-anchor":"middle",fill:"#93a4b5","font-size":13},$("estante")).textContent = "N"+(j+1);
+
+function dibujarBrazo(){
+  // Cinemática inversa de 2 eslabones (solo para dibujar)
+  const dx = muneca.x-HOMBRO.x, dy = muneca.y-HOMBRO.y;
+  const d = Math.min(Math.hypot(dx,dy), L1+L2-0.01);
+  const a = Math.atan2(dy,dx) - Math.acos((L1*L1 + d*d - L2*L2)/(2*L1*d));
+  const codo = {x:HOMBRO.x + L1*Math.cos(a), y:HOMBRO.y + L1*Math.sin(a)};
+  const set = (el,o) => { for (const k in o) $(el).setAttribute(k,o[k]); };
+  set("l1",{x1:HOMBRO.x,y1:HOMBRO.y,x2:codo.x,y2:codo.y});
+  set("l2",{x1:codo.x,y1:codo.y,x2:muneca.x,y2:muneca.y});
+  set("art",{cx:codo.x,cy:codo.y});
+  set("pinza",{transform:`translate(${muneca.x},${muneca.y})`});
+  const abre = brazo.pinzaAbierta ? 34 : 28;
+  set("dedoI",{x:-abre-6}); set("dedoD",{x:abre});
+  $("cargada").textContent = "";
+  if (enPinza) dibujarCaja($("cargada"),enPinza,muneca.x,muneca.y+AGARRE);
+}
+
+function dibujar(){
+  $("cajas").textContent = "";
+  almacen.forEach((pila,i)=>pila.forEach((c,j)=>{const p=posCaja(i,j); dibujarCaja($("cajas"),c,p.x,p.y);}));
+  if (enEntrada) dibujarCaja($("cajas"),enEntrada,ENTRADA.x,ENTRADA.y);
+  dibujarBrazo();
+  $("vBase").textContent = brazo.base.toFixed(1)+"°";
+  $("vHombro").textContent = brazo.hombro.toFixed(1)+"°";
+  $("vCodo").textContent = brazo.codo.toFixed(1)+"°";
+  $("vPinza").textContent = brazo.pinzaAbierta ? "Abierta" : "Cerrada";
+  $("vMov").textContent = brazo.movimientos;
+  const total = almacen.reduce((s,p)=>s+p.length,0);
+  const peso = almacen.flat().reduce((s,c)=>s+c.peso,0);
+  $("rCajas").textContent = total;
+  $("rLibres").textContent = COLUMNAS*NIVELES-total;
+  $("rPeso").textContent = peso.toFixed(2)+" kg";
+  $("rOcup").textContent = (total/(COLUMNAS*NIVELES)*100).toFixed(1)+"%";
+  $("rDiag").textContent = total === COLUMNAS*NIVELES ? "Diagnóstico: almacén lleno." : "Diagnóstico: hay espacio disponible.";
+}
+
+/* ---------- Movimiento ---------- */
+function deslizar(x,y){
+  const ini = {...muneca}, t0 = performance.now();
+  const dur = Math.max(150, Math.hypot(x-ini.x,y-ini.y)*3.2) / Number($("velocidad").value);
+  return new Promise(listo=>{
+    (function cuadro(t){
+      const k = Math.min(1,Math.max(0,(t-t0)/dur)), s = k*k*(3-2*k);
+      muneca = {x:ini.x+(x-ini.x)*s, y:ini.y+(y-ini.y)*s};
+      dibujarBrazo();
+      k<1 ? requestAnimationFrame(cuadro) : listo();
+    })(t0);
+  });
+}
+// Sube, avanza y baja: así nunca atraviesa las pilas
+async function irA(p){
+  await deslizar(muneca.x,ALTURA_SEGURA);
+  await deslizar(p.x,ALTURA_SEGURA);
+  await deslizar(p.x,p.y-AGARRE);
+}
+function moverBrazo(col,niv){
+  brazo.base = 45 + col*45;
+  brazo.hombro = 90 - niv*15;
+  brazo.codo = 90 + niv*10;
+  brazo.movimientos++;
+  log(`Destino: columna ${col+1}, nivel ${niv+1} | Base ${brazo.base}°, Hombro ${brazo.hombro}°, Codo ${brazo.codo}°`);
+  dibujar();
+}
+async function regresarHome(){
+  await deslizar(muneca.x,ALTURA_SEGURA);
+  Object.assign(brazo,{base:90,hombro:90,codo:90,pinzaAbierta:true});
+  await deslizar(ENTRADA.x,ALTURA_SEGURA);
+  dibujar();
+  log("Brazo en posición HOME.");
+}
+
+const buscarCaja = codigo => {
+  for (let i=0;i<COLUMNAS;i++){
+    const j = almacen[i].findIndex(c=>c.codigo===codigo);
+    if (j>=0) return {col:i,niv:j};
+  }
+  return null;
+};
+
+async function almacenarCaja(c){
+  if (!Number.isInteger(c.codigo) || c.codigo<=0) return log("Código no válido.","mal");
+  if (buscarCaja(c.codigo)) return log("ERROR: código repetido.","mal");
+  log(`Analizando caja ${c.codigo} (${c.color}, ${c.peso.toFixed(2)} kg)`);
+  if (!(c.peso>0 && c.peso<=PESO_MAXIMO)) return log("Caja rechazada: peso fuera del límite permitido.","mal");
+  const col = almacen.findIndex(p=>p.length<NIVELES);
+  if (col<0) return log("Operación cancelada: el almacén está lleno.","mal");
+  const niv = almacen[col].length;
+
+  enEntrada = c; dibujar();
+  await irA(ENTRADA);
+  enEntrada = null; enPinza = c; brazo.pinzaAbierta = false; dibujar();
+  log(`Pinza cerrada: caja ${c.codigo} sujetada.`);
+  moverBrazo(col,niv);
+  await irA(posCaja(col,niv));
+  enPinza = null; brazo.pinzaAbierta = true; almacen[col].push(c); dibujar();
+  log(`Proceso completado: caja ${c.codigo} almacenada.`,"ok");
+  await regresarHome();
+}
+
+async function retirarCaja(codigo){
+  const pos = buscarCaja(codigo);
+  if (!pos) return log(`No se encontró una caja con el código ${codigo}.`,"mal");
+  const {col,niv} = pos;
+  if (niv !== almacen[col].length-1) return log("Operación rechazada: hay otra caja encima.","mal");
+
+  moverBrazo(col,niv);
+  await irA(posCaja(col,niv));
+  enPinza = almacen[col].pop(); brazo.pinzaAbierta = false; dibujar();
+  await irA(ENTRADA);
+  enEntrada = enPinza; enPinza = null; brazo.pinzaAbierta = true; dibujar();
+  log(`Caja ${codigo} retirada del almacén.`,"ok");
+  await regresarHome();
+  enEntrada = null; dibujar();
+}
+
+/* ---------- Controles ---------- */
+async function ejecutar(tarea){
+  if (ocupado) return;
+  ocupado = true;
+  const botones = document.querySelectorAll("aside button");
+  botones.forEach(b=>b.disabled=true);
+  try { await tarea(); }
+  finally { ocupado = false; botones.forEach(b=>b.disabled=false); }
+}
+function almacenarDesdeFormulario(){
+  if (!$("codigo").value || !$("peso").value) return log("Escribe el código y el peso de la caja.","mal");
+  ejecutar(()=>almacenarCaja({codigo:Number($("codigo").value),color:$("color").value,peso:Number($("peso").value)}));
+}
+function retirarDesdeFormulario(){
+  if (!$("retiro").value) return log("Escribe el código de la caja a retirar.","mal");
+  ejecutar(()=>retirarCaja(Number($("retiro").value)));
+}
+// Sin <form>: algunas vistas previas bloquean el envío de formularios
+$("bAlmacenar").onclick = almacenarDesdeFormulario;
+$("bRetirar").onclick = retirarDesdeFormulario;
+const conEnter = (id,accion) => $(id).addEventListener("keydown",e=>{ if(e.key==="Enter") accion(); });
+conEnter("codigo",almacenarDesdeFormulario);
+conEnter("peso",almacenarDesdeFormulario);
+conEnter("retiro",retirarDesdeFormulario);
+$("reiniciar").onclick = ()=>{ if(!ocupado) inicializar(); };
+$("demo").onclick = ()=>ejecutar(async()=>{
+  inicializar();
+  for (const [codigo,color,peso] of [[101,"rojo",2],[102,"azul",3.5],[103,"verde",1.2],[104,"amarillo",4],[105,"morado",7]])
+    await almacenarCaja({codigo,color,peso});
+  await retirarCaja(101);   // rechazada: tiene cajas encima
+  await retirarCaja(103);   // es la superior: se retira
+});
+
+/* ---------- Presentación ---------- */
+const DIAPOS = [
+  ["¿Qué es el proyecto?","<ul><li>Sistema de almacenamiento controlado por un brazo robótico, programado en C.</li><li>Registra, almacena y retira cajas, y genera un reporte.</li><li>Almacén de 3 × 3 = 9 posiciones.</li></ul>"],
+  ["Organización del código","<ul><li><b>brazo.h</b>: constantes, estructuras y prototipos.</li><li><b>brazo.c</b>: lógica del brazo y del almacén.</li><li><b>main.c</b>: menú interactivo.</li></ul>"],
+  ["Estructuras de datos","<pre>Caja    { codigo, color[20], peso }\nBrazo   { base, hombro, codo, pinzaAbierta, movimientos }\nAlmacen { cajas[COLUMNAS][NIVELES], ocupacion[COLUMNAS] }</pre><p>Los punteros permiten que las funciones modifiquen el brazo y el almacén originales.</p>"],
+  ["Proceso de almacenamiento","<ol><li>Analizar el peso (mayor que 0 y hasta 5 kg).</li><li>Buscar la primera columna con espacio.</li><li>Recoger la caja.</li><li>Mover el brazo y soltarla.</li><li>Actualizar el almacén y volver a HOME.</li></ol>"],
+  ["Cálculo de ángulos","<pre>base   = 45 + columna * 45\nhombro = 90 - nivel * 15\ncodo   = 90 + nivel * 10</pre><p>Columna y nivel empiezan en 0. Son fórmulas simplificadas para la simulación.</p>"],
+  ["Regla de retiro","<ul><li>Cada columna funciona como una <b>pila</b>: la última en entrar es la primera en salir.</li><li>No se puede retirar una caja si tiene otra encima.</li></ul>"],
+  ["Mejoras futuras","<ul><li>Validar entradas no numéricas en el menú.</li><li>Calcular los ángulos con cinemática inversa.</li><li>Controlar servomotores reales con un microcontrolador.</li><li>Migrar a C++ usando clases.</li></ul>"]
+];
+let actual = 0;
+function mostrarDiapo(n){
+  actual = (n+DIAPOS.length)%DIAPOS.length;
+  $("diapo").innerHTML = `<h3>${DIAPOS[actual][0]}</h3>${DIAPOS[actual][1]}`;
+  $("num").textContent = `${actual+1} / ${DIAPOS.length}`;
+}
+$("ant").onclick = ()=>mostrarDiapo(actual-1);
+$("sig").onclick = ()=>mostrarDiapo(actual+1);
+$("completa").onclick = ()=>document.fullscreenElement ? document.exitFullscreen() : $("presentacion").requestFullscreen();
+addEventListener("keydown",e=>{
+  if (/INPUT|SELECT/.test(e.target.tagName)) return;
+  if (e.key==="ArrowRight") mostrarDiapo(actual+1);
+  if (e.key==="ArrowLeft") mostrarDiapo(actual-1);
+});
+
+inicializar();
+mostrarDiapo(0);
+</script>
+</body>
+</html>
